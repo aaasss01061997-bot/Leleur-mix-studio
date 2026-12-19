@@ -98,8 +98,80 @@ class _TodoPageState extends State<TodoPage> {
         .toList());
   }
 
-  void _deleteTask(TodoTask task) {
-    _persistTasks(_tasks.where((item) => item.id != task.id).toList());
+  Future<void> _editTask(TodoTask task) async {
+    final controller = TextEditingController(text: task.title);
+
+    final updatedTitle = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Edit task'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) =>
+              Navigator.of(dialogContext).pop(value.trim()),
+          decoration: const InputDecoration(
+            labelText: 'Task',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+
+    controller.dispose();
+    if (!mounted || updatedTitle == null) return;
+    final title = updatedTitle.trim();
+    if (title.isEmpty) {
+      _showMessage('Task title cannot be empty.');
+      return;
+    }
+    if (title == task.title) return;
+
+    await _persistTasks(_tasks
+        .map((item) =>
+            item.id == task.id ? item.copyWith(title: title) : item)
+        .toList());
+  }
+
+  Future<void> _deleteTask(TodoTask task) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete task?'),
+        content: Text('“${task.title}” will be removed.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldDelete == true) {
+      await _persistTasks(
+        _tasks.where((item) => item.id != task.id).toList(),
+      );
+    }
   }
 
   void _showMessage(String message) {
@@ -237,6 +309,7 @@ class _TodoPageState extends State<TodoPage> {
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _deleteTask(task),
             ),
+            onTap: () => _editTask(task),
           ),
         );
       },
